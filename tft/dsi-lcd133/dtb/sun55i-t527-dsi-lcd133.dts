@@ -1,0 +1,111 @@
+/dts-v1/;
+/plugin/;
+
+/ {
+	fragment@0 {
+		target-path = "/";
+		__overlay__ {
+			panel_dsi: panel_dsi {
+				status = "okay";
+				// enable0-gpios = <&pio PH 9 GPIO_ACTIVE_HIGH>;
+				// enable1-gpios = <&pio PH 10 GPIO_ACTIVE_HIGH>;
+				enable-delay-ms = <10>;
+				// reset-gpios = <&pio PD 21 GPIO_ACTIVE_HIGH>;
+				reset-on-sequence = <1 10>, <0 20>, <1 100>;
+				reset-off-sequence = <0 100>;
+				// backlight = <&backlight0>;
+				dsi,flags = <1>;//MIPI_DSI_MODE_VIDEO
+				dsi,lanes = <4>;
+				dsi,format = <0>;
+				panel-init-sequence = [
+				
+				];
+				panel-exit-sequence = [
+				
+				];
+				display-timings {
+					native-mode = <&timing0>;
+					timing0: timing0 {
+						clock-frequency = <148500000>; /* pixel clock */
+						hback-porch = <148>;
+						hactive = <1920>;
+						hfront-porch = <88>;
+						hsync-len = <44>;
+						vback-porch = <36>;
+						vactive = <1080>;
+						vfront-porch = <4>;
+						vsync-len = <5>;
+					};
+				};
+			};
+		};
+	};
+	fragment@1 {
+		target = <&dsi0>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "okay";
+			
+		};
+	};
+	fragment@2 {
+		target = <&twi3>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			lcd_gpio: gpio@18 {
+				compatible = "wpi,pca9557";
+				reg = <0x18>;
+				status = "okay";
+				gpio-controller;
+				#gpio-cells = <2>;
+				gpio-line-names = "tp-int", "tp-rst", "lt-irq", "lt-rst",
+						  "bl-en", "nc5", "nc6", "nc7";
+				wpi,init-pol = <0x00>;
+				wpi,init-out = <0x0a>;
+				wpi,init-cfg = <0xe5>;
+			};
+			touch: ilitek@41 {
+				compatible = "ilitek,ili251x";
+				reg = <0x41>;
+				status = "okay";
+				touchscreen-size-x = <1920>;
+				touchscreen-size-y = <1080>;
+			};
+			gp7101_backlight: backlight@58 {
+				compatible = "wpi,gp7101-backlight";
+				reg = <0x58>;
+				status = "okay";
+				label = "backlight0";
+				// 低电平点亮的屏加: inverted-backlight;
+				default-brightness = <255>;
+				enable-gpios = <&lcd_gpio 4 0>; /* PCA9557 IO4 BL_EN, GPIO_ACTIVE_HIGH */
+			};
+			lt8911: lt8911exb@29 {
+				compatible = "wpi,lt8911exb";
+				reg = <0x29>;
+				status = "okay";
+				reset-gpios = <&lcd_gpio 3 1>; /* PCA9557 IO3 LT_RST, GPIO_ACTIVE_LOW */
+				panel-timing = <&timing0>;
+				lontium,mipi-lanes = <4>;
+				lontium,edp-lanes = <2>;
+				lontium,edp-rate = <2700>;
+				lontium,mipi-eq = <0x62>;
+				lontium,edp-lane-swap = <0xe4>;
+				lontium,edp-pn-swap = <0x00>;
+				lontium,scramble-mode = <0>;
+			};
+		};
+	};
+	fragment@3 {
+		target = <&backlight0>;
+		__overlay__ {
+			#address-cells = <1>;
+			#size-cells = <0>;
+			status = "disabled";
+			
+		};
+	};
+};
+

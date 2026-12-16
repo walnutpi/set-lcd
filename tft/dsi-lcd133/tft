@@ -1,0 +1,3 @@
+TFT_DTS_NAME=dsi-lcd133
+TFT_MODULE=( "pca9557" "gp7101" "lt8911exb" )
+USE_CONF_FILE=( "45-evdev.conf" )
