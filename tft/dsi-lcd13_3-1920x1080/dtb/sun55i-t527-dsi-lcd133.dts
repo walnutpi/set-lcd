@@ -67,7 +67,7 @@
 				wpi,init-cfg = <0xe5>;
 			};
 			touch: ilitek@41 {
-				compatible = "ilitek,ili251x";
+				compatible = "wpi,ili251x";
 				reg = <0x41>;
 				status = "okay";
 				touchscreen-size-x = <1920>;
