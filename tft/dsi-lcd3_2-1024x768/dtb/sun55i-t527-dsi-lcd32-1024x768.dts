@@ -83,7 +83,7 @@
 			goodix_ts@5d {
 				// compatible = "goodix,wpi-gt9xx";
 				compatible = "goodix,wpi-gt9xx-mouse";
-				reg = <0x5d>;
+				reg = <0x14>;
 				status = "okay";
 				touchscreen-size-x = <1024>;
 				touchscreen-size-y = <768>;
