@@ -87,29 +87,16 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 			goodix_ts@5d {
-				compatible = "goodix,wpi-gt9xx";
+				compatible = "goodix,wpi-gt9xx-mouse";
 				reg = <0x5d>;
 				status = "okay";
-				touchscreen-size-y = <1920>;
 				touchscreen-size-x = <1080>;
-			
-				goodix,slide-wakeup = <0>;
-				goodix,type-a-report = <0>;
-				goodix,report-stylus = <1>;
-				goodix,driver-send-cfg = <1>;
-				goodix,send-cfg-id = <0>;
-				goodix,resume-in-workqueue = <0>;
-				goodix,revert_x = <0>;
-				goodix,revert_y = <0>;
-				goodix,swap-x2y = <0>;
-				goodix,esd-protect = <0>;
-				goodix,auto-update-cfg = <0>;
-				goodix,power-off-sleep = <0>;
-				goodix,pen-suppress-finger = <0>;
-				goodix,cfg-group0 = [
-				43 38 04 80 07 0A 85 00 01 08 28 05 50 32 03 05 00 00 00 00 00 00 00 00 00 00 00 8C 2C 0C 17 15 0C 08 00 00 03 BA 04 1C 00 00 00 00 00 03 64 32 00 00 00 0F 36 94 C5 02 07 00 00 04 9B 11 00 7C 16 00 66 1C 00 52 25 00 45 2F 00 45 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 18 16 14 12 10 0E 0C 0A 08 06 04 02 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF 14 13 12 10 0F 0C 0A 08 06 04 02 00 16 18 1C 1D 1E 1F 20 21 22 24 26 28 FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF FF 23 01
-				];
-			}; 
+				touchscreen-size-y = <1920>;
+				touchscreen-swap-x-y = <0>;
+				touchscreen-invert-x = <0>;
+				touchscreen-invert-y = <0>;
+				wpi,double-click-snap-dist = <50>; // 双击落点吸附半径(px)
+			};
 		};
 	};
 };
