@@ -383,8 +383,8 @@ static void wpi_tm_tf_frame(struct wpi_tm *tm,
 }
 
 /*
- * 判定期超时提交左键：按住期间位移超死区则直接以当前位置按下开始拖动，
- * 否则以按下点按下（死区内光标不动）。
+ * 判定期超时提交左键：永远按在落点（保证摸到的东西被抓到），
+ * 按住期间位移已超死区则随即把光标从落点带到手指当前位置再继续拖动。
  */
 static void wpi_tm_commit_left(struct wpi_tm *tm)
 {
@@ -398,9 +398,18 @@ static void wpi_tm_commit_left(struct wpi_tm *tm)
 			tm->moved = true;
 	}
 
-	tm->sent_sx = tm->moved ? tm->last_sx : tm->down_sx;
-	tm->sent_sy = tm->moved ? tm->last_sy : tm->down_sy;
+	/* 按下帧：光标钉在落点，左键按下 */
+	tm->sent_sx = tm->down_sx;
+	tm->sent_sy = tm->down_sy;
 	wpi_tm_report_key(tm, BTN_LEFT, true);
+
+	/*
+	 * 判定期内已滑出死区：补一次移动把光标带到手指当前位置，
+	 * 之后由 LEFT_HELD 每帧继续跟随（超时时手指已停住不再出帧
+	 * 也能保证光标到位）。
+	 */
+	if (tm->moved)
+		wpi_tm_report_move(tm, tm->last_sx, tm->last_sy);
 	tm->dc_valid = false;
 	tm->state = WPI_TM_LEFT_HELD;
 	mod_timer(&tm->state_timer,
@@ -549,7 +558,13 @@ static void wpi_tm_gesture_update(struct wpi_tm *tm,
 	switch (tm->state) {
 	case WPI_TM_IDLE:
 		if (count >= 2) {
-			/* 两指同帧落下 -> 直接双指，不发左键 */
+			/*
+			 * 两指同帧落下：先把光标移到第一指落点，
+			 * 再进双指手势（不发左键）。
+			 */
+			wpi_tm_to_screen(tm, points[0].x, points[0].y,
+					 &sx, &sy);
+			wpi_tm_report_move(tm, sx, sy);
 			wpi_tm_tf_begin(tm, points);
 			tm->one_multi = false;
 			tm->state = WPI_TM_TWO_FINGER;
@@ -558,16 +573,16 @@ static void wpi_tm_gesture_update(struct wpi_tm *tm,
 		if (count == 1) {
 			wpi_tm_to_screen(tm, points[0].x, points[0].y,
 					 &sx, &sy);
-			/* 双击落点吸附：时间与距离都满足则沿用上次点击点 */
-			if (tm->dc_valid &&
+			/* 双击落点吸附：使能且时间与距离都满足则沿用上次点击点 */
+			if (tm->dc_snap_dist && tm->dc_valid &&
 			    time_before(jiffies, tm->dc_up_jiffies +
 					msecs_to_jiffies(WPI_TM_DC_WINDOW_MS))) {
 				long ddx = (long)sx - (long)tm->dc_sx;
 				long ddy = (long)sy - (long)tm->dc_sy;
 
 				if (ddx * ddx + ddy * ddy <=
-				    (long)WPI_TM_DC_MAX_DIST_PX *
-				    WPI_TM_DC_MAX_DIST_PX) {
+				    (long)tm->dc_snap_dist *
+				    tm->dc_snap_dist) {
 					sx = tm->dc_sx;
 					sy = tm->dc_sy;
 				}
@@ -694,6 +709,11 @@ int wpi_tm_init(struct wpi_tm *tm, struct device *dev,
 	if (max_points > WPI_TM_MAX_POINTS)
 		max_points = WPI_TM_MAX_POINTS;
 	tm->max_points = max_points;
+
+	tm->dc_snap_dist = cfg->dc_snap_dist;
+	if (tm->dc_snap_dist)
+		dev_info(dev, "double-click snap dist: %u px\n",
+			 tm->dc_snap_dist);
 
 	tm->state = WPI_TM_IDLE;
 	tm->tf_phase = WPI_TM_TF_DECIDE;

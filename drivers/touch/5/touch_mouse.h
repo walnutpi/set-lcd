@@ -36,9 +36,9 @@
  *   单指模式之后出现的额外手指一律忽略（按 track id 继续跟踪第一指，
  *   第一指先抬起则结束手势，残余手指忽略到全部抬起）。
  *
- *   双击落点吸附：上次左键点击后 [WPI_TM_DC_WINDOW_MS] 内、
- *   [WPI_TM_DC_MAX_DIST_PX] 范围内的下一次落指沿用上次点击坐标，
- *   保证两次点击落点完全一致。
+ *   双击落点吸附（默认关闭，DT 属性 wpi,double-click-snap-dist 使能）：
+ *   上次左键点击后 [WPI_TM_DC_WINDOW_MS] 内、吸附半径范围内的下一次落指
+ *   沿用上次点击坐标，保证两次点击落点完全一致。
  *
  * 二、双指（落指判定期内出现第 2 指时进入，进入前从未发过左键）：
  *   双指手势期间不移动光标（光标停在第一指落点）。
@@ -86,8 +86,8 @@
 
 /* ------------------------- 单指距离 ------------------------- */
 #define WPI_TM_MOVE_TOL_PX		12	/* 死区：拖动/长按取消阈值(px) */
-#define WPI_TM_DC_WINDOW_MS		500	/* 双击落点吸附时间窗 */
-#define WPI_TM_DC_MAX_DIST_PX	100	/* 双击落点吸附半径(px) */
+#define WPI_TM_DC_WINDOW_MS		200	/* 双击落点吸附时间窗 */
+/* 吸附半径由 DT 属性 wpi,double-click-snap-dist 指定，不写或 0 = 关闭 */
 
 /* ------------------------- 双指时序 ------------------------- */
 #define WPI_TM_TWO_SETTLE_MS		100	/* 双指观测期（吸收落指抖动） */
@@ -141,6 +141,11 @@ struct wpi_tm_config {
 	 */
 	bool prop_override;
 	struct touchscreen_properties prop;
+	/*
+	 * 双击落点吸附半径(px)：上次单击后该范围内的下一次落指沿用上次
+	 * 点击坐标。0（或 DT 未写 wpi,double-click-snap-dist）时关闭该功能。
+	 */
+	u32 dc_snap_dist;
 };
 
 enum wpi_tm_state {
@@ -208,10 +213,11 @@ struct wpi_tm {
 	u32 tf_jump_px;			/* 单帧跳变阈值(px) */
 	bool zoom_ctrl_down;		/* 缩放期间已按下 KEY_LEFTCTRL */
 
-	/* 双击落点吸附 */
+	/* 双击落点吸附（半径由 DT wpi,double-click-snap-dist 指定，0=关闭） */
 	bool dc_valid;
 	unsigned long dc_up_jiffies;
 	unsigned int dc_sx, dc_sy;
+	u32 dc_snap_dist;
 };
 
 int wpi_tm_init(struct wpi_tm *tm, struct device *dev,

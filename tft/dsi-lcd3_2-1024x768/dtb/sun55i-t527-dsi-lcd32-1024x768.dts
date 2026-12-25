@@ -90,6 +90,7 @@
 				touchscreen-swap-x-y = <0>;
 				touchscreen-invert-x = <0>;
 				touchscreen-invert-y = <0>;
+				wpi,double-click-snap-dist = <50>; // 双击落点吸附半径(px)
 			};
 			gp7101_backlight: backlight@58 {
 				compatible = "wpi,gp7101-backlight";

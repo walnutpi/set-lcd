@@ -456,6 +456,10 @@ static int ili210x_i2c_probe(struct i2c_client *client,
 		}
 	}
 
+	/* 双击落点吸附半径(px)：DT 不写或写 0 = 关闭 */
+	device_property_read_u32(dev, "wpi,double-click-snap-dist",
+				 &cfg.dc_snap_dist);
+
 	error = wpi_tm_init(&priv->tm, dev, &cfg);
 	if (error) {
 		dev_err(dev, "Cannot init touch mouse, err: %d\n", error);

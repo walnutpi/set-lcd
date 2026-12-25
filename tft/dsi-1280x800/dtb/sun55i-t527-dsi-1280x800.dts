@@ -153,12 +153,11 @@
 			#address-cells = <1>;
 			#size-cells = <0>;
 			goodix_ts@68 {
-				compatible = "wpi-jd9366-touch";
+				compatible = "wpi-jd9366-mouse";
 				reg = <0x68>;
 				status = "okay";
 				touchscreen-size-y = <1280>;
 				touchscreen-size-x = <800>;
-				report-as-mouse;
 			
 			}; 
 		};
