@@ -1,6 +1,5 @@
 #!/bin/bash
-PATH_PWD="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
-source ${PATH_PWD}/common.sh
+release_file="/etc/WalnutPi-release"
 FLAG_FILE="/etc/screen-later"
 
 if [ -f $FLAG_FILE ]; then

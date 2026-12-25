@@ -16,26 +16,35 @@ echo_blue() {
 PATH_PWD="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 
 # 为系统添加set-lcd命令
-chmod +x $PATH_PWD/set-lcd
+chmod +x "${PATH_PWD}/bin/set-lcd"
 bin_path="/usr/bin/set-lcd"
 
-if [ -f $bin_path ]; then
-    rm $bin_path
+# 已指向本仓库则跳过；否则无条件替换（普通文件/正常软链/坏软链均覆盖）
+if [ ! -L "$bin_path" ] || [ "$(readlink -f "$bin_path")" != "${PATH_PWD}/bin/set-lcd" ]; then
+    ln -sfn "${PATH_PWD}/bin/set-lcd" "$bin_path"
 fi
-if [ ! -e $bin_path ]; then
-    ln -s ${PATH_PWD}/set-lcd ${bin_path}
-fi
-if [[ ! -d /etc/bash_completion.d/ ]]; then
-    mkdir /etc/bash_completion.d/
-fi
-cp ${PATH_PWD}/completion.sh  /etc/bash_completion.d/set-lcd
+
+# bash 补全（-D 自动创建父目录）
+install -Dm644 "${PATH_PWD}/conf/bash-completion/set-lcd.bash" /etc/bash_completion.d/set-lcd
 
 bash_str="source /etc/bash_completion.d/set-lcd"
-if ! grep -q  ${bash_str}  /etc/bash.bashrc; then
-    echo ${bash_str} >> /etc/bash.bashrc
+if ! grep -qF "$bash_str" /etc/bash.bashrc; then
+    echo "$bash_str" >> /etc/bash.bashrc
 fi
 
-source ${PATH_PWD}/compile_driver.sh
+source ${PATH_PWD}/lib/compile_driver.sh
+
+# 安装屏幕自动选择服务（只 enable，开机时才生效，避免立即执行触发 reboot）
+install -Dm755 "${PATH_PWD}/bin/lcd-auto-choose" /usr/bin/lcd-auto-choose
+install -Dm644 "${PATH_PWD}/conf/systemd/set_lcd_auto_choose.service" /etc/systemd/system/set_lcd_auto_choose.service
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload
+    systemctl enable set_lcd_auto_choose.service
+fi
+
+# 安装触摸屏自动旋转脚本（经 XDG autostart 随桌面会话用户启动，不依赖固定用户）
+install -Dm755 "${PATH_PWD}/bin/lcd-auto-rotation" /usr/bin/lcd-auto-rotation
+install -Dm644 "${PATH_PWD}/conf/autostart/set_lcd_auto_rotation.desktop" /etc/xdg/autostart/set_lcd_auto_rotation.desktop
 
 echo_green "[OK]\t set-lcd install ready"
 

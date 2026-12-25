@@ -1,0 +1,11 @@
+[Unit]
+Description=set-lcd auto choose the screen
+After=basic.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/lcd-auto-choose
+StandardOutput=journal
+
+[Install]
+WantedBy=multi-user.target

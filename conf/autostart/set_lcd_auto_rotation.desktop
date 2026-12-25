@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=set-lcd auto rotation
+Comment=Goodix Touchscreen Auto Rotation
+Exec=/usr/bin/lcd-auto-rotation
+NoDisplay=true
+Terminal=false

@@ -1,0 +1,43 @@
+#!/bin/bash
+
+set -e
+
+echo_red() {
+    echo -e "\r\033[31m$1\033[0m"
+}
+echo_green() {
+    echo -e "\r\033[32m$1\033[0m"
+}
+echo_blue() {
+    echo -e "\r\033[36m$1\033[0m"
+}
+
+
+PATH_PWD="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
+
+# 停止并禁用屏幕自动选择服务（未安装时容忍失败）
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now set_lcd_auto_choose.service || true
+fi
+
+# 删除服务文件与开机脚本（旧名 _set_lcd_auto_choose.sh 是存量环境兼容清理）
+rm -f /etc/systemd/system/set_lcd_auto_choose.service
+rm -f /usr/bin/lcd-auto-choose /usr/bin/_set_lcd_auto_choose.sh
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl daemon-reload || true
+fi
+
+# 删除触摸屏自动旋转脚本与 XDG 自启动项（旧名 _set_lcd_auto_rotation.sh 是存量环境兼容清理）
+rm -f /usr/bin/lcd-auto-rotation /usr/bin/_set_lcd_auto_rotation.sh
+rm -f /etc/xdg/autostart/set_lcd_auto_rotation.desktop
+
+# 清理 set-lcd 命令软链（仅当软链仍指向本目录时才删）
+if [ -L /usr/bin/set-lcd ] && [ "$(readlink -f /usr/bin/set-lcd)" = "${PATH_PWD}/bin/set-lcd" ]; then
+    rm -f /usr/bin/set-lcd
+fi
+
+# 清理 bash 补全
+rm -f /etc/bash_completion.d/set-lcd
+sed -i '\|^source /etc/bash_completion.d/set-lcd$|d' /etc/bash.bashrc 2>/dev/null || true
+
+echo_green "[OK]\t set-lcd uninstall ready"

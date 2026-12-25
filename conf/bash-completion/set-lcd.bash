@@ -3,9 +3,13 @@
 source /boot/config.txt > /dev/null 2>&1
 
 # 判断是否保存了与overlay_prefix相同的设备树，有才允许该lcd的名称自动补全
+# /usr/bin/set-lcd 是指向 <仓库>/bin/set-lcd 的软链，仓库根为其上两级
 link_path=$(readlink -f /usr/bin/set-lcd)
-dir_path=$(dirname $link_path)
-for dir in $(ls -d "$dir_path/tft/"*/); do
+dir_path=$(dirname "$(dirname "$link_path")")
+if [ ! -d "$dir_path/tft" ]; then
+    return 0
+fi
+for dir in $(ls -d "$dir_path/tft/"*/ 2>/dev/null); do
     if [ -d "$dir/dtb" ]; then
         for file in $(ls "$dir/dtb/"*); do
             if [[ $file == *"$overlay_prefix"* ]]; then
