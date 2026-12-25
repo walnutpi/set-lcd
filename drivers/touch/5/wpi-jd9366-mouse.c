@@ -190,7 +190,7 @@ static int jd9366_mouse_probe(struct i2c_client *client,
 	struct device *dev = &client->dev;
 	struct jd9366_mouse *priv;
 	struct wpi_tm_config cfg = {
-		.name = "JD9366 Mouse",
+		.name = "jd9366",
 		.raw_max_x = 800,
 		.raw_max_y = 1280,
 		.max_points = 2,

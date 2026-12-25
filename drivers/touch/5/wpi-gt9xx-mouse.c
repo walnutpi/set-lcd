@@ -232,7 +232,7 @@ static int gt9xx_mouse_probe(struct i2c_client *client,
 	struct gt9xx_mouse *priv;
 	struct gpio_desc *reset_gpio;
 	struct wpi_tm_config cfg = {
-		.name = "GT9xx Mouse",
+		.name = "gt9xx",
 		.raw_max_x = 1023,
 		.raw_max_y = 1023,
 		.max_points = 2,

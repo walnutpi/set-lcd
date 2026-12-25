@@ -77,6 +77,14 @@
 /* 手势引擎最多使用两个触点 */
 #define WPI_TM_MAX_POINTS		2
 
+/*
+ * input 设备名统一约定：最终注册名为 "wpi-touch-mouse-<芯片名>"，
+ * 用户态（如 bin/lcd-auto-rotation）按该前缀发现走本公共层的触摸设备，
+ * 与具体芯片/屏幕无关；芯片名由各驱动的 cfg->name 提供（建议小写短名）。
+ */
+#define WPI_TM_NAME_PREFIX	"wpi-touch-mouse-"
+#define WPI_TM_NAME_DEFAULT	"wpi-touch-mouse"
+
 /* ------------------------- 单指时序 ------------------------- */
 #define WPI_TM_POINTER_WAIT_MS		100	/* 落指判定期：等待第二指 */
 #define WPI_TM_LONGPRESS_MS		1000	/* 左键按下后按住不动切右键 */
@@ -124,7 +132,7 @@ struct wpi_tm_spoint {
 };
 
 struct wpi_tm_config {
-	const char *name;	/* input_dev 名称 */
+	const char *name;	/* input_dev 名称；注册时自动加 WPI_TM_NAME_PREFIX 前缀 */
 	u8 bustype;		/* 0 默认 BUS_I2C */
 	u32 raw_max_x;		/* 必填：芯片原始坐标量程上限 */
 	u32 raw_max_y;

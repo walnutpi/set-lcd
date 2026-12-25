@@ -391,7 +391,7 @@ static int ili210x_i2c_probe(struct i2c_client *client,
 	struct ili210x *priv;
 	struct gpio_desc *reset_gpio;
 	struct wpi_tm_config cfg = {
-		.name = "ILI210x Mouse",
+		.name = "ili210x",
 		.max_points = 2,	/* 解析前两个有效触点，支持双指手势 */
 	};
 	unsigned int max_xy;

@@ -1,47 +1,40 @@
 #!/bin/bash
 # 经 /etc/xdg/autostart 随桌面会话用户启动，DISPLAY/XAUTHORITY 从会话环境继承
+#
+# 脚本按触摸设备的名称前缀wpi-touch-mouse-发现并逐个下发
+# 旋转矩阵；walnutpi-2b 上额外 map-to-output 绑定到 DSI-1。
 export DISPLAY="${DISPLAY:-:0}"
 
-# 传入一个方向字符串，执行旋转
-auto_rotate() {
-    local rotation=$1
-    case $rotation in
+# 旋转方向 -> 触摸坐标系矩阵（Coordinate Transformation Matrix）
+rotate_matrix() {
+    case $1 in
     normal | \(*normal*)
-        # 正常
-        xinput set-prop "goodix-ts" --type=float "Coordinate Transformation Matrix" 1 0 0 0 1 0 0 0 1
+        echo "1 0 0 0 1 0 0 0 1"
         ;;
     left)
         # 左（90°逆时针）
-        xinput set-prop "goodix-ts" --type=float "Coordinate Transformation Matrix" 0 -1 1 1 0 0 0 0 1
+        echo "0 -1 1 1 0 0 0 0 1"
         ;;
     right)
         # 右 (90°顺时针)
-        xinput set-prop "goodix-ts" --type=float "Coordinate Transformation Matrix" 0 1 0 -1 0 1 0 0 1
+        echo "0 1 0 -1 0 1 0 0 1"
         ;;
     inverted)
         # 倒置（180°）
-        xinput set-prop "goodix-ts" --type=float "Coordinate Transformation Matrix" -1 0 1 0 -1 1 0 0 1
+        echo "-1 0 1 0 -1 1 0 0 1"
         ;;
     esac
 }
 
-bind_ts_to_dsi1() {
-    export DISPLAY="${DISPLAY:-:0}"
-    TS_DEVICE_ID=$(xinput list --id-only 'goodix-ts')
-    if [ $? -ne 0 ]; then
-        echo "Failed to get TS device ID"
-        return
+# 发现当前在线的触摸设备名（每行一个）。
+# 优先 touch_mouse 公共层统一前缀；找不到时退回旧硬编码名兜底。
+find_touch_devices() {
+    local devs
+    devs=$(xinput list --name-only 2>/dev/null | grep '^wpi-touch-mouse')
+    if [ -z "$devs" ]; then
+        devs=$(xinput list --name-only 2>/dev/null | grep -E '^(goodix-ts|wpi-jd9366-touch)$')
     fi
-    xinput map-to-output ${TS_DEVICE_ID} DSI-1
-}
-bind_jd9366_to_dsi1() {
-    export DISPLAY="${DISPLAY:-:0}"
-    TS_DEVICE_ID=$(xinput list --id-only 'wpi-jd9366-touch')
-    if [ $? -ne 0 ]; then
-        echo "Failed to get TS device ID"
-        return
-    fi
-    xinput map-to-output ${TS_DEVICE_ID} DSI-1
+    printf '%s\n' "$devs"
 }
 
 # 等待直到x11启动
@@ -51,41 +44,91 @@ wait_for_x11() {
     done
 }
 
+# 以下全局状态由 main 初始化，check_and_apply / watch_events 共用
+last_rotation=""
+last_devs=""
+
+# 查询 DSI-1 当前方向与在线触摸设备，二者任一变化才重发矩阵（幂等去重）。
+# 设备列表变化覆盖：开机设备晚到、热插拔重绑（X 会把重连的触摸当新设备，
+# 矩阵与 map-to-output 都会丢，只盯方向的话永远不会补发）。
+# 查不到 DSI-1 行（断连/启动间隙）或方向无法识别时不动、不记账。
+check_and_apply() {
+    local rotation devs dev matrix
+    rotation=$(xrandr --query 2>/dev/null | grep DSI-1 | awk '{print $4}')
+    [ -z "$rotation" ] && return 0
+    devs=$(find_touch_devices)
+    if [ "$rotation" != "$last_rotation" ] || [ "$devs" != "$last_devs" ]; then
+        matrix=$(rotate_matrix "$rotation")
+        [ -z "$matrix" ] && return 0
+        for dev in $devs; do
+            xinput set-prop "$dev" --type=float "Coordinate Transformation Matrix" $matrix
+            if [ "$needs_binding" = true ]; then
+                xinput map-to-output "$dev" DSI-1
+            fi
+        done
+        last_rotation="$rotation"
+        last_devs="$devs"
+    fi
+}
+
+# 事件监听：coproc 拉起 xev（stdbuf 行缓冲，避免管道块缓冲吞事件），
+# read -t 30 一职二用——超时=30 秒无事件的兜底查询，EOF=xev 已退出
+watch_events() {
+    coproc XEV { stdbuf -oL xev -root -event randr 2>/dev/null; }
+    while :; do
+        read -t 30 -r line <&"${XEV[0]}"
+        rc=$?
+        if [ "$rc" -gt 128 ]; then
+            # 30 秒无事件：兜底查一次，防 xev 假死漏事件
+            check_and_apply
+        elif [ "$rc" -ne 0 ]; then
+            # EOF：xev 已退出，交给外层循环重拉
+            break
+        elif [ -n "$line" ]; then
+            case "$line" in
+            RRScreenChangeNotify* | RRNotify*)
+                # 去抖：等 modeset 完成再查真实状态。一次旋转会来一串事件
+                # （含 mode None 过渡态），后续事件查出的状态相同，
+                # 靠 last_rotation/last_devs 比对去重，多次查询无害
+                sleep 0.5
+                check_and_apply
+                ;;
+            esac
+        fi
+    done
+    # 关闭 coproc 读端并清理残留进程，准备下一轮重拉
+    eval "exec ${XEV[0]}<&-"
+    kill "${XEV[1]}" 2>/dev/null
+}
+
 main() {
-    local last_rotation=""
-    local current_rotation=""
     wait_for_x11
     Board_model=$(tr -d '\0' </proc/device-tree/model)
     source /etc/WalnutPi-release 2>/dev/null
 
-    # 根据LCD类型确定使用的触摸屏设备绑定函数
-    local bind_function=""
-    if [ "x$lcd" == "xdsi-1920x1080" ]; then
-        bind_function="bind_ts_to_dsi1"
-    elif [ "x$lcd" == "xdsi-1280x800" ]; then
-        bind_function="bind_jd9366_to_dsi1"
-    else
-        # 不支持的LCD类型，退出程序
-        exit 0
-    fi
+    # 只服务 DSI 屏（fbdev/HDMI 无 xrandr 旋转需求；未来新增 dsi 屏自动纳入）
+    [[ "$lcd" == dsi* ]] || exit 0
 
-    # 根据板型确定是否需要绑定触摸屏
-    local needs_binding=false
+    # 仅 walnutpi-2b 需要把触摸绑定到 DSI-1 输出
+    needs_binding=false
     if [ "x$Board_model" == "xwalnutpi-2b" ]; then
         needs_binding=true
     fi
 
-    while true; do
-        current_rotation=$(xrandr --query | grep DSI-1 | awk '{print $4}')
-        if [ "$current_rotation" != "$last_rotation" ]; then
-            auto_rotate "$current_rotation"
-            last_rotation="$current_rotation"
-            if [ "$needs_binding" = true ]; then
-                $bind_function
-            fi
-        fi
+    # 事件监听依赖 xev，缺失则无法工作
+    if ! command -v xev >/dev/null 2>&1; then
+        echo "xev not found, cannot watch RANDR events" >&2
+        exit 1
+    fi
 
-        sleep 1
+    # 启动初始同步：last_rotation/last_devs 为空，首轮必触发一次
+    check_and_apply
+
+    # 外层守护循环：xev 崩溃或 X 重启后重拉
+    while :; do
+        watch_events
+        sleep 2
+        wait_for_x11
     done
 }
 main

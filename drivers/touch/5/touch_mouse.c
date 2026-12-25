@@ -7,6 +7,7 @@
 #include <linux/input.h>
 #include <linux/jiffies.h>
 #include <linux/kernel.h>
+#include <linux/slab.h>
 
 #include "touch_mouse.h"
 
@@ -729,8 +730,18 @@ int wpi_tm_init(struct wpi_tm *tm, struct device *dev,
 	/*
 	 * 绝对指针：左右键 + 绝对坐标；支持双指的设备额外开放
 	 * 垂直/水平滚轮和左 Ctrl（用于双指缩放）。
+	 *
+	 * input 名称统一加 wpi-touch-mouse- 前缀（见 touch_mouse.h 约定），
+	 * 分配失败时回退芯片原始名，保证设备仍可被识别。
 	 */
-	input->name = cfg->name ? cfg->name : "WPI Touch Mouse";
+	input->name = WPI_TM_NAME_DEFAULT;
+	if (cfg->name) {
+		input->name = devm_kasprintf(dev, GFP_KERNEL,
+					     WPI_TM_NAME_PREFIX "%s",
+					     cfg->name);
+		if (!input->name)
+			input->name = cfg->name;
+	}
 	input->id.bustype = cfg->bustype ? cfg->bustype : BUS_I2C;
 	input_set_capability(input, EV_KEY, BTN_LEFT);
 	input_set_capability(input, EV_KEY, BTN_RIGHT);
